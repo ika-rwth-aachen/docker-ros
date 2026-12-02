@@ -70,6 +70,7 @@ build_image() {
     add_arg_if_set "GIT_HTTPS_USER"
     add_arg_if_set "GIT_SSH_KNOWN_HOST_KEYS"
     add_arg_if_set "GIT_SSH_PRIVATE_KEY"
+    add_arg_if_set "RECURSIVE_VCS_IMPORT_MAX_DEPTH"
     add_arg_if_set "RMW_IMPLEMENTATION"
     add_arg_if_set "ROS_DISTRO"
     add_arg_if_set "VCS_IMPORT_FILE"

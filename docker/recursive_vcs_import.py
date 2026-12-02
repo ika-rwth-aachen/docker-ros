@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 
+import argparse
 import pathlib
 import subprocess
-import sys
 from typing import List, Optional
 
 
@@ -24,35 +24,50 @@ def is_file_empty(filename):
         # Exception gets raised later
         return False
 
+def import_dot_repos(dot_repos: pathlib.Path, clone_path: str):
+
+    with open(str(dot_repos), "r") as f:
+        proc = subprocess.run(["vcs", "import", clone_path, "--recursive"], stdin=f)
+        if proc.returncode != 0:
+            # Ignore empty .repos files
+            if not is_file_empty(dot_repos):
+                raise RuntimeError("vcs import failed")
+            else:
+                print(f"Ignored empty .repos file: {dot_repos}")
+
 def main():
 
-    search_path = sys.argv[1] if len(sys.argv) > 1 else "."
-    clone_path = sys.argv[2] if len(sys.argv) > 2 else "."
-    cloned_repos = []
+    parser = argparse.ArgumentParser(description="Recursively import repositories listed in *.repos files using vcstool")
+    parser.add_argument("search_path", nargs="?", default=".", help="directory to search for *.repos files")
+    parser.add_argument("clone_path", nargs="?", default=".", help="directory to clone repositories into (also searched)")
+    parser.add_argument("--max-depth", type=int, default=-1,
+                        help="maximum recursion depth: 0 only imports *.repos files found initially (e.g., in the target "
+                             "repository), 1 additionally imports *.repos files found in the repositories cloned by "
+                             "those, etc.; negative values mean unlimited (default)")
+    args = parser.parse_args()
 
-    while True:
+    # import *.repos files level by level, so that each file's depth is known:
+    # files that appear after importing level n originate from repositories cloned at level n
+    imported_repos = []
+    depth = 0
+    next_repos = set(find_dot_repos(args.search_path, args.clone_path))
 
-        found_repos = find_dot_repos(search_path, clone_path)
-        remaining_repos = set(found_repos) - set(cloned_repos)
+    while next_repos:
 
-        if not remaining_repos:
+        if 0 <= args.max_depth < depth:
+            for dot_repos in sorted(next_repos):
+                print(f"Skipped .repos file exceeding max depth {args.max_depth}: {dot_repos}")
             break
 
-        next_repo = list(remaining_repos)[0]
-        with open(str(next_repo), "r") as f:
-            proc = subprocess.run(["vcs", "import", clone_path, "--recursive"], stdin=f)
-            if proc.returncode != 0:
-                # Ignore empty .repos files
-                if not is_file_empty(next_repo):
-                    raise RuntimeError("vcs import failed")
-                else:
-                    print(f"Ignored empty .repos file: {next_repo}")
+        for dot_repos in sorted(next_repos):
+            import_dot_repos(dot_repos, args.clone_path)
+            imported_repos.append(dot_repos)
 
-        cloned_repos.append(next_repo)
+        depth += 1
+        next_repos = set(find_dot_repos(args.search_path, args.clone_path)) - set(imported_repos)
 
-    print(" ".join([str(repo) for repo in set(found_repos)]))
+    print(" ".join([str(dot_repos) for dot_repos in imported_repos]))
 
 
 if __name__ == "__main__":
     main()
-    

@@ -557,6 +557,9 @@ The password of the custom user is set to its username (`dockeruser:dockeruser` 
   Target platform architecture (comma-separated list)  
   *default:* runner architecture | `amd64`
   *supported values:* `amd64`, `arm64`
+- **`recursive-vcs-import-max-depth` | `RECURSIVE_VCS_IMPORT_MAX_DEPTH`**  
+  Maximum depth of recursive `*.repos` discovery: `0` only imports `*.repos` files of the target repository, `1` additionally imports `*.repos` files found in the repositories imported by those, etc. (only relevant if `enable-recursive-vcs-import=true`)  
+  *default:* `-1` (unlimited)
 - **`registry` | `REGISTRY`**  
   Docker registry to push images to  
   *default:* `ghcr.io` | `$CI_REGISTRY`  
