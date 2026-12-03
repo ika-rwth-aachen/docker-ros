@@ -76,6 +76,9 @@ inputs:
   enable-industrial-ci:
     description: "Enable industrial_ci"
     default: "false"
+  enable-multiarch-push:
+    description: "Enable creation and push of multi-arch images from single-arch images previously pushed via `enable-singlearch-push` (skips building)"
+    default: "false"
   enable-push-as-latest:
     description: "Push images with tag `latest`/`latest-dev` in addition to the configured image names"
     default: "false"
@@ -191,7 +194,7 @@ runs:
 
     - name: Checkout repository
       uses: actions/checkout@v3
-      if: ${{ inputs.enable-checkout == 'true' }}
+      if: ${{ inputs.enable-checkout == 'true' && inputs.enable-multiarch-push != 'true' }}
       with:
         submodules: ${{ inputs.enable-checkout-submodules }}
         lfs: ${{ inputs.enable-checkout-lfs }}
@@ -211,7 +214,7 @@ runs:
       run: echo "RUNNER_ARCH=$(dpkg --print-architecture)" >> $GITHUB_OUTPUT
 
     - name: Set up QEMU
-      if: ${{ steps.prepare-setup-of-qemu.outputs.RUNNER_ARCH != inputs.platform }}
+      if: ${{ steps.prepare-setup-of-qemu.outputs.RUNNER_ARCH != inputs.platform && inputs.enable-multiarch-push != 'true' }}
       uses: docker/setup-qemu-action@v2
 
     - name: Login to Docker registry
@@ -244,6 +247,7 @@ runs:
 
     - name: Build images
       id: build-images
+      if: ${{ inputs.enable-multiarch-push != 'true' }}
       shell: bash
       working-directory: ${{ inputs.build-context }}
       run: docker/docker-ros/scripts/ci.sh
@@ -294,7 +298,7 @@ runs:
         VCS_IMPORT_FILE: ${{ inputs.vcs-import-file }}
 
     - name: Run industrial_ci
-      if: ${{ inputs.enable-industrial-ci == 'true' }}
+      if: ${{ inputs.enable-industrial-ci == 'true' && inputs.enable-multiarch-push != 'true' }}
       uses: ros-industrial/industrial_ci@master
       env:
         ADDITIONAL_DEBS: git
@@ -346,6 +350,7 @@ runs:
         ENABLE_RECURSIVE_BEFORE_DEPENDENCY_INSTALLATION_SCRIPT: ${{ inputs.enable-recursive-before-dependency-installation-script }}
         ENABLE_RECURSIVE_BLACKLISTED_PACKAGES: ${{ inputs.enable-recursive-blacklisted-packages }}
         ENABLE_RECURSIVE_VCS_IMPORT: ${{ inputs.enable-recursive-vcs-import }}
+        ENABLE_MULTIARCH_PUSH: ${{ inputs.enable-multiarch-push }}
         ENABLE_SINGLEARCH_PUSH: ${{ inputs.enable-singlearch-push }}
         ENABLE_SLIM: ${{ inputs.enable-slim }}
         GIT_HTTPS_PASSWORD: ${{ inputs.git-https-password }}
@@ -400,6 +405,7 @@ runs:
         ENABLE_RECURSIVE_BEFORE_DEPENDENCY_INSTALLATION_SCRIPT: ${{ inputs.enable-recursive-before-dependency-installation-script }}
         ENABLE_RECURSIVE_BLACKLISTED_PACKAGES: ${{ inputs.enable-recursive-blacklisted-packages }}
         ENABLE_RECURSIVE_VCS_IMPORT: ${{ inputs.enable-recursive-vcs-import }}
+        ENABLE_MULTIARCH_PUSH: ${{ inputs.enable-multiarch-push }}
         ENABLE_SINGLEARCH_PUSH: ${{ inputs.enable-singlearch-push }}
         ENABLE_SLIM: ${{ inputs.enable-slim }}
         GIT_HTTPS_PASSWORD: ${{ inputs.git-https-password }}
@@ -425,3 +431,6 @@ runs:
         VCS_IMPORT_FILE: ${{ inputs.vcs-import-file }}
         _ENABLE_IMAGE_PUSH: true
         _IMAGE_POSTFIX: ${{ github.ref_type != 'tag' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch) && format('_{0}_ci', steps.slugify-ref-name.outputs.slug) || '' }}
+        _MULTIARCH_SOURCE_DEV_IMAGE: ${{ steps.push-images.outputs.DEV_IMAGE }}
+        _MULTIARCH_SOURCE_RUN_IMAGE: ${{ steps.push-images.outputs.RUN_IMAGE }}
+        _MULTIARCH_SOURCE_SLIM_IMAGE: ${{ steps.push-images.outputs.SLIM_IMAGE }}

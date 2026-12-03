@@ -312,8 +312,18 @@ jobs:
           target: ${{ matrix.target }}
           platform: ${{ matrix.platform }}
           enable-singlearch-push: true
-      # TODO: manifest
+  docker-ros-multiarch:
+    needs: docker-ros
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ika-rwth-aachen/docker-ros@v1.11.0
+        with:
+          target: dev,run
+          platform: amd64,arm64
+          enable-multiarch-push: true
 ```
+
+The first job pushes single-arch images with `-amd64`/`-arm64` postfix, which the second job combines into multi-arch images. Image-related inputs (e.g. `image-name`, `image-tag`, `enable-slim`) must match in both jobs; `enable-push-as-latest` only needs to be set in the second job. Concurrent workflow runs on the same ref push the same single-arch tags; use [`concurrency`](https://docs.github.com/en/actions/using-jobs/using-concurrency) to avoid mixing them.
 
 </details>
 
@@ -488,6 +498,9 @@ The password of the custom user is set to its username (`dockeruser:dockeruser` 
   *default:* `true` 
 - **`enable-industrial-ci` | `ENABLE_INDUSTRIAL_CI`**  
   Enable [*industrial_ci*](https://github.com/ros-industrial/industrial_ci)  
+  *default:* `false` 
+- **`enable-multiarch-push` | `-`**  
+  Enable creation and push of multi-arch images from single-arch images previously pushed via `enable-singlearch-push` (skips building), see [*Build multi-arch images on arch-specific self-hosted runners in parallel*](#build-multi-arch-images-on-arch-specific-self-hosted-runners-in-parallel)  
   *default:* `false` 
 - **`enable-push-as-latest` | `ENABLE_PUSH_AS_LATEST`**  
   Push images with tag `latest`/`latest-dev` in addition to the configured image names  
