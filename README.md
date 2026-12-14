@@ -538,7 +538,7 @@ The password of the custom user is set to its username (`dockeruser:dockeruser` 
   Enable recursive discovery of files named `blacklisted-packages-file`  
   *default:* `false`
 - **`enable-recursive-vcs-import` | `ENABLE_RECURSIVE_VCS_IMPORT`**  
-  Enable recursive discovery of files named `*.repos`, including in industrial_ci
+  Enable recursive discovery of files named `*.repos`, including in industrial_ci. If a repository is listed multiple times, the entry closest to the target repository is used.  
   *default:* `true`
 - **`enable-slim` | `ENABLE_SLIM`**  
   Enable an extra slimmed run image via [mint](https://github.com/mintoolkit/mint) (only if `run` stage is targeted)  
@@ -584,6 +584,9 @@ The password of the custom user is set to its username (`dockeruser:dockeruser` 
   Target platform architecture (comma-separated list), required with `enable-multiarch-merge-only`  
   *default:* runner architecture | `amd64`
   *supported values:* `amd64`, `arm64`
+- **`recursive-vcs-import-max-depth` | `RECURSIVE_VCS_IMPORT_MAX_DEPTH`**  
+  Maximum depth of recursive `*.repos` discovery: `0` only imports `*.repos` files of the target repository, `1` additionally imports `*.repos` files found in the repositories imported by those, etc. (only relevant if `enable-recursive-vcs-import=true`)  
+  *default:* `-1` (unlimited)
 - **`registry` | `REGISTRY`**  
   Docker registry to push images to  
   *default:* `ghcr.io` | `$CI_REGISTRY`  
