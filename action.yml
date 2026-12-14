@@ -136,6 +136,9 @@ inputs:
     description: "Override `org.opencontainers.image.version` label (defaults to the tag name in tag pipelines or the current commit SHA)"
   platform:
     description: "Target platform architecture (comma-separated list) [amd64|arm64|...]"
+  recursive-vcs-import-max-depth:
+    description: "Maximum depth of recursive `*.repos` discovery: `0` only imports `*.repos` files of the target repository, `1` additionally imports `*.repos` files found in the repositories imported by those, etc.; `-1` means unlimited (only relevant if enable-recursive-vcs-import=true)"
+    default: "-1"
   registry:
     description: "Docker registry to push images to"
     default: ghcr.io
@@ -285,6 +288,7 @@ runs:
         LABEL_URL: ${{ inputs.label-url }}
         LABEL_VERSION: ${{ inputs.label-version }}
         PLATFORM: ${{ inputs.platform }}
+        RECURSIVE_VCS_IMPORT_MAX_DEPTH: ${{ inputs.recursive-vcs-import-max-depth }}
         RMW_IMPLEMENTATION: ${{ inputs.rmw-implementation }}
         ROS_DISTRO: ${{ inputs.ros-distro }}
         SLIM_BUILD_ARGS: ${{ inputs.slim-build-args }}
@@ -301,12 +305,13 @@ runs:
         AFTER_SETUP_UPSTREAM_WORKSPACE: 'rosenv bash "${{ inputs.build-context }}/docker/docker-ros/scripts/industrial-ci-upstream.sh"'
         ENABLE_BUILD_REQUIRED_PACKAGES_ONLY: ${{ inputs.enable-build-required-packages-only }}
         ENABLE_RECURSIVE_VCS_IMPORT: ${{ inputs.enable-recursive-vcs-import }}
+        RECURSIVE_VCS_IMPORT_MAX_DEPTH: ${{ inputs.recursive-vcs-import-max-depth }}
         VCS_IMPORT_FILE: ${{ inputs.vcs-import-file }}
         AFTER_INIT_EMBED: '[[ -n ${{ inputs.git-https-server }} ]] && git config --global url.https://${{ inputs.git-https-user }}:${{ inputs.git-https-password }}@${{ inputs.git-https-server }}.insteadOf https://${{ inputs.git-https-server }}'
         BEFORE_BUILD_TARGET_WORKSPACE: '[ -f /opt/ws_base_image/install/setup.bash ] && echo "source /opt/ws_base_image/install/setup.bash" >> /root/upstream_ws/install/setup.bash || true'
         DOCKER_IMAGE: ${{ steps.build-images.outputs.INDUSTRIAL_CI_IMAGE }}
         DOCKER_PULL: false
-        DOCKER_RUN_OPTS: -u root:root -e ENABLE_BUILD_REQUIRED_PACKAGES_ONLY -e ENABLE_RECURSIVE_VCS_IMPORT -e VCS_IMPORT_FILE
+        DOCKER_RUN_OPTS: -u root:root -e ENABLE_BUILD_REQUIRED_PACKAGES_ONLY -e ENABLE_RECURSIVE_VCS_IMPORT -e RECURSIVE_VCS_IMPORT_MAX_DEPTH -e VCS_IMPORT_FILE
         SSH_PRIVATE_KEY: ${{ inputs.git-ssh-private-key }}
         SSH_SERVER_HOSTKEYS: ${{ inputs.git-ssh-known-host-keys }}
         TARGET_WORKSPACE: ${{ inputs.build-context }}
@@ -362,6 +367,7 @@ runs:
         LABEL_URL: ${{ inputs.label-url }}
         LABEL_VERSION: ${{ inputs.label-version }}
         PLATFORM: ${{ inputs.platform }}
+        RECURSIVE_VCS_IMPORT_MAX_DEPTH: ${{ inputs.recursive-vcs-import-max-depth }}
         RMW_IMPLEMENTATION: ${{ inputs.rmw-implementation }}
         ROS_DISTRO: ${{ inputs.ros-distro }}
         SLIM_BUILD_ARGS: ${{ inputs.slim-build-args }}
@@ -416,6 +422,7 @@ runs:
         LABEL_URL: ${{ inputs.label-url }}
         LABEL_VERSION: ${{ inputs.label-version }}
         PLATFORM: ${{ inputs.platform }}
+        RECURSIVE_VCS_IMPORT_MAX_DEPTH: ${{ inputs.recursive-vcs-import-max-depth }}
         RMW_IMPLEMENTATION: ${{ inputs.rmw-implementation }}
         ROS_DISTRO: ${{ inputs.ros-distro }}
         SLIM_BUILD_ARGS: ${{ inputs.slim-build-args }}

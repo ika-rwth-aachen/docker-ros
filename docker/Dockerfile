@@ -74,8 +74,9 @@ RUN apt-get update && \
 
 ARG VCS_IMPORT_FILE=".repos"
 ARG ENABLE_RECURSIVE_VCS_IMPORT="true"
+ARG RECURSIVE_VCS_IMPORT_MAX_DEPTH="-1"
 RUN if [[ $ENABLE_RECURSIVE_VCS_IMPORT == 'true' ]]; then \
-        /usr/local/bin/recursive_vcs_import.py src src/upstream ; \
+        /usr/local/bin/recursive_vcs_import.py src src/upstream --max-depth "${RECURSIVE_VCS_IMPORT_MAX_DEPTH:--1}" ; \
     elif [[ -f src/target/${VCS_IMPORT_FILE} ]]; then \
         vcs import --recursive src/upstream < src/target/${VCS_IMPORT_FILE} ; \
     fi
