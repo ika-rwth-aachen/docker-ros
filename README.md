@@ -511,7 +511,7 @@ The password of the custom user is set to its username (`dockeruser:dockeruser` 
   Enable recursive discovery of files named `blacklisted-packages-file`  
   *default:* `false`
 - **`enable-recursive-vcs-import` | `ENABLE_RECURSIVE_VCS_IMPORT`**  
-  Enable recursive discovery of files named `*.repos`, including in industrial_ci
+  Enable recursive discovery of files named `*.repos`, including in industrial_ci. If a repository is listed multiple times, the entry closest to the target repository is used.  
   *default:* `true`
 - **`enable-slim` | `ENABLE_SLIM`**  
   Enable an extra slimmed run image via [mint](https://github.com/mintoolkit/mint) (only if `run` stage is targeted)  

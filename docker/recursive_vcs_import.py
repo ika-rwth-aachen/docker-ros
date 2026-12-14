@@ -24,10 +24,13 @@ def is_file_empty(filename):
         # Exception gets raised later
         return False
 
-def import_dot_repos(dot_repos: pathlib.Path, clone_path: str):
+def import_dot_repos(dot_repos: pathlib.Path, clone_path: str, skip_existing: bool = False):
 
+    cmd = ["vcs", "import", clone_path, "--recursive"]
+    if skip_existing:
+        cmd.append("--skip-existing")
     with open(str(dot_repos), "r") as f:
-        proc = subprocess.run(["vcs", "import", clone_path, "--recursive"], stdin=f)
+        proc = subprocess.run(cmd, stdin=f)
         if proc.returncode != 0:
             # Ignore empty .repos files
             if not is_file_empty(dot_repos):
@@ -60,7 +63,7 @@ def main():
             break
 
         for dot_repos in sorted(next_repos):
-            import_dot_repos(dot_repos, args.clone_path)
+            import_dot_repos(dot_repos, args.clone_path, skip_existing=depth > 0)
             imported_repos.append(dot_repos)
 
         depth += 1
