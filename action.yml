@@ -31,8 +31,7 @@ inputs:
     description: "Relative filepath to script containing commands to run after dependency installation"
     default: docker/custom.sh
   base-image:
-    description: "Base image name:tag"
-    required: true
+    description: "Base image name:tag (required, except with `enable-multiarch-merge-only`)"
   before-dependency-identification-script:
     description: "Relative filepath to script containing commands to run before dependency identification"
     default: docker/before_dependency_identification.sh
@@ -49,7 +48,7 @@ inputs:
     description: "Value passed to `docker buildx build --provenance` and `--sbom` (use `false` for older registries)"
     default: "false"
   command:
-    description: "Launch command of run image (required if target=run)"
+    description: "Launch command of run image (required if target=run, except with `enable-multiarch-merge-only`)"
   cmake-args:
     description: "CMake arguments to pass to `colcon build`"
     default: "-DCMAKE_BUILD_TYPE=Release"
@@ -75,6 +74,9 @@ inputs:
     default: recursive
   enable-industrial-ci:
     description: "Enable industrial_ci"
+    default: "false"
+  enable-multiarch-merge-only:
+    description: "Only merge single-arch images previously pushed via `enable-singlearch-push` into multi-arch images, without building (requires `platform`)"
     default: "false"
   enable-push-as-latest:
     description: "Push images with tag `latest`/`latest-dev` in addition to the configured image names"
@@ -135,7 +137,7 @@ inputs:
   label-version:
     description: "Override `org.opencontainers.image.version` label (defaults to the tag name in tag pipelines or the current commit SHA)"
   platform:
-    description: "Target platform architecture (comma-separated list) [amd64|arm64|...]"
+    description: "Target platform architecture (comma-separated list) [amd64|arm64|...] (required with `enable-multiarch-merge-only`)"
   recursive-vcs-import-max-depth:
     description: "Maximum depth of recursive `*.repos` discovery: `0` only imports `*.repos` files of the target repository, `1` additionally imports `*.repos` files found in the repositories imported by those, etc.; `-1` means unlimited (only relevant if enable-recursive-vcs-import=true)"
     default: "-1"
@@ -194,7 +196,7 @@ runs:
 
     - name: Checkout repository
       uses: actions/checkout@v3
-      if: ${{ inputs.enable-checkout == 'true' }}
+      if: ${{ inputs.enable-checkout == 'true' && inputs.enable-multiarch-merge-only != 'true' }}
       with:
         submodules: ${{ inputs.enable-checkout-submodules }}
         lfs: ${{ inputs.enable-checkout-lfs }}
@@ -214,7 +216,7 @@ runs:
       run: echo "RUNNER_ARCH=$(dpkg --print-architecture)" >> $GITHUB_OUTPUT
 
     - name: Set up QEMU
-      if: ${{ steps.prepare-setup-of-qemu.outputs.RUNNER_ARCH != inputs.platform }}
+      if: ${{ steps.prepare-setup-of-qemu.outputs.RUNNER_ARCH != inputs.platform && inputs.enable-multiarch-merge-only != 'true' }}
       uses: docker/setup-qemu-action@v2
 
     - name: Login to Docker registry
@@ -247,6 +249,7 @@ runs:
 
     - name: Build images
       id: build-images
+      if: ${{ inputs.enable-multiarch-merge-only != 'true' }}
       shell: bash
       working-directory: ${{ inputs.build-context }}
       run: docker/docker-ros/scripts/ci.sh
@@ -298,7 +301,7 @@ runs:
         VCS_IMPORT_FILE: ${{ inputs.vcs-import-file }}
 
     - name: Run industrial_ci
-      if: ${{ inputs.enable-industrial-ci == 'true' }}
+      if: ${{ inputs.enable-industrial-ci == 'true' && inputs.enable-multiarch-merge-only != 'true' }}
       uses: ros-industrial/industrial_ci@master
       env:
         ADDITIONAL_DEBS: git
@@ -351,6 +354,7 @@ runs:
         ENABLE_RECURSIVE_BEFORE_DEPENDENCY_INSTALLATION_SCRIPT: ${{ inputs.enable-recursive-before-dependency-installation-script }}
         ENABLE_RECURSIVE_BLACKLISTED_PACKAGES: ${{ inputs.enable-recursive-blacklisted-packages }}
         ENABLE_RECURSIVE_VCS_IMPORT: ${{ inputs.enable-recursive-vcs-import }}
+        ENABLE_MULTIARCH_MERGE_ONLY: ${{ inputs.enable-multiarch-merge-only }}
         ENABLE_SINGLEARCH_PUSH: ${{ inputs.enable-singlearch-push }}
         ENABLE_SLIM: ${{ inputs.enable-slim }}
         GIT_HTTPS_PASSWORD: ${{ inputs.git-https-password }}
@@ -406,6 +410,7 @@ runs:
         ENABLE_RECURSIVE_BEFORE_DEPENDENCY_INSTALLATION_SCRIPT: ${{ inputs.enable-recursive-before-dependency-installation-script }}
         ENABLE_RECURSIVE_BLACKLISTED_PACKAGES: ${{ inputs.enable-recursive-blacklisted-packages }}
         ENABLE_RECURSIVE_VCS_IMPORT: ${{ inputs.enable-recursive-vcs-import }}
+        ENABLE_MULTIARCH_MERGE_ONLY: ${{ inputs.enable-multiarch-merge-only }}
         ENABLE_SINGLEARCH_PUSH: ${{ inputs.enable-singlearch-push }}
         ENABLE_SLIM: ${{ inputs.enable-slim }}
         GIT_HTTPS_PASSWORD: ${{ inputs.git-https-password }}
@@ -432,3 +437,6 @@ runs:
         VCS_IMPORT_FILE: ${{ inputs.vcs-import-file }}
         _ENABLE_IMAGE_PUSH: true
         _IMAGE_POSTFIX: ${{ github.ref_type != 'tag' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch) && format('_{0}_ci', steps.slugify-ref-name.outputs.slug) || '' }}
+        _MULTIARCH_SOURCE_DEV_IMAGE: ${{ steps.push-images.outputs.DEV_IMAGE }}
+        _MULTIARCH_SOURCE_RUN_IMAGE: ${{ steps.push-images.outputs.RUN_IMAGE }}
+        _MULTIARCH_SOURCE_SLIM_IMAGE: ${{ steps.push-images.outputs.SLIM_IMAGE }}

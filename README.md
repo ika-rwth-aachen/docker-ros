@@ -113,7 +113,7 @@ jobs:
   docker-ros:
     runs-on: ubuntu-latest
     steps:
-      - uses: ika-rwth-aachen/docker-ros@v1.11.0
+      - uses: ika-rwth-aachen/docker-ros@v1.12.0
         with:
           base-image: rwthika/ros2:jazzy
           command: ros2 run my_pkg my_node
@@ -125,7 +125,7 @@ jobs:
 
 ```yml
 include:
-  - remote: https://raw.githubusercontent.com/ika-rwth-aachen/docker-ros/v1.11.0/.gitlab-ci/docker-ros.yml
+  - remote: https://raw.githubusercontent.com/ika-rwth-aachen/docker-ros/v1.12.0/.gitlab-ci/docker-ros.yml
 
 variables:
   BASE_IMAGE: rwthika/ros2:jazzy
@@ -144,7 +144,7 @@ jobs:
   docker-ros:
     runs-on: ubuntu-latest
     steps:
-      - uses: ika-rwth-aachen/docker-ros@v1.11.0
+      - uses: ika-rwth-aachen/docker-ros@v1.12.0
         with:
           base-image: rwthika/ros2:jazzy
           command: ros2 run my_pkg my_node
@@ -157,7 +157,7 @@ jobs:
 
 ```yml
 include:
-  - remote: https://raw.githubusercontent.com/ika-rwth-aachen/docker-ros/v1.11.0/.gitlab-ci/docker-ros.yml
+  - remote: https://raw.githubusercontent.com/ika-rwth-aachen/docker-ros/v1.12.0/.gitlab-ci/docker-ros.yml
 
 variables:
   BASE_IMAGE: rwthika/ros2:jazzy
@@ -177,7 +177,7 @@ jobs:
   docker-ros:
     runs-on: ubuntu-latest
     steps:
-      - uses: ika-rwth-aachen/docker-ros@v1.11.0
+      - uses: ika-rwth-aachen/docker-ros@v1.12.0
         with:
           base-image: rwthika/ros2:jazzy
           command: ros2 run my_pkg my_node
@@ -191,7 +191,7 @@ jobs:
 
 ```yml
 include:
-  - remote: https://raw.githubusercontent.com/ika-rwth-aachen/docker-ros/v1.11.0/.gitlab-ci/docker-ros.yml
+  - remote: https://raw.githubusercontent.com/ika-rwth-aachen/docker-ros/v1.12.0/.gitlab-ci/docker-ros.yml
 
 variables:
   BASE_IMAGE: rwthika/ros2:jazzy
@@ -212,7 +212,7 @@ jobs:
   docker-ros:
     runs-on: ubuntu-latest
     steps:
-      - uses: ika-rwth-aachen/docker-ros@v1.11.0
+      - uses: ika-rwth-aachen/docker-ros@v1.12.0
         with:
           base-image: rwthika/ros2:jazzy
           command: ros2 run my_pkg my_node
@@ -225,7 +225,7 @@ jobs:
 
 ```yml
 include:
-  - remote: https://raw.githubusercontent.com/ika-rwth-aachen/docker-ros/v1.11.0/.gitlab-ci/docker-ros.yml
+  - remote: https://raw.githubusercontent.com/ika-rwth-aachen/docker-ros/v1.12.0/.gitlab-ci/docker-ros.yml
 
 variables:
   BASE_IMAGE: rwthika/ros2:jazzy
@@ -246,7 +246,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - id: docker-ros
-        uses: ika-rwth-aachen/docker-ros@v1.11.0
+        uses: ika-rwth-aachen/docker-ros@v1.12.0
         with:
           base-image: rwthika/ros2:jazzy
           command: ros2 run my_pkg my_node
@@ -264,7 +264,7 @@ The GitHub action exposes the resolved image references including tag via the `r
 
 ```yml
 include:
-  - remote: https://raw.githubusercontent.com/ika-rwth-aachen/docker-ros/v1.11.0/.gitlab-ci/docker-ros.yml
+  - remote: https://raw.githubusercontent.com/ika-rwth-aachen/docker-ros/v1.12.0/.gitlab-ci/docker-ros.yml
 
 variables:
   BASE_IMAGE: rwthika/ros2:jazzy
@@ -297,6 +297,11 @@ GitLab pipelines expose the resolved image references including tag via the `RUN
 
 ```yml
 on: push
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: docker-ros-${{ github.head_ref || github.ref_name }}
 jobs:
   docker-ros:
     strategy:
@@ -305,23 +310,42 @@ jobs:
         platform: [amd64, arm64]
     runs-on: [self-hosted, "${{ matrix.platform }}"]
     steps:
-      - uses: ika-rwth-aachen/docker-ros@v1.11.0
+      - uses: ika-rwth-aachen/docker-ros@v1.12.0
         with:
           base-image: rwthika/ros2:jazzy
           command: ros2 run my_pkg my_node
           target: ${{ matrix.target }}
           platform: ${{ matrix.platform }}
           enable-singlearch-push: true
-      # TODO: manifest
+  docker-ros-multiarch:
+    needs: docker-ros
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ika-rwth-aachen/docker-ros@v1.12.0
+        with:
+          target: dev,run
+          platform: amd64,arm64
+          enable-multiarch-merge-only: true
 ```
+
+The first job pushes single-arch images with `-amd64`/`-arm64` postfix, which the second job merges into multi-arch images without building again. Image-related inputs (e.g. `image-name`, `image-tag`, `enable-slim`) must match in both jobs; `enable-push-as-latest` only needs to be set in the second job. Build-related inputs (e.g. `base-image`, `command`, `build-context`) should be omitted in the second job. The [`concurrency`](https://docs.github.com/en/actions/using-jobs/using-concurrency) group prevents concurrent workflow runs for the same branch or tag (e.g. triggered by both `push` and `pull_request`) from overwriting each other's single-arch images. If available, GitHub-hosted *arm64* runners (e.g. `ubuntu-24.04-arm`) can be used instead of self-hosted runners.
 
 </details>
 
 <details><summary>GitLab</summary>
 
 ```yml
-# TODO
+include:
+  - remote: https://raw.githubusercontent.com/ika-rwth-aachen/docker-ros/v1.12.0/.gitlab-ci/docker-ros.yml
+
+variables:
+  BASE_IMAGE: rwthika/ros2:jazzy
+  COMMAND: ros2 run my_pkg my_node
+  TARGET: dev,run
+  PLATFORM: amd64,arm64
 ```
+
+The GitLab CI template always builds each platform in a separate job on runners tagged with `amd64`/`arm64` and merges the results into multi-arch images.
 
 </details>
 
@@ -438,7 +462,7 @@ The password of the custom user is set to its username (`dockeruser:dockeruser` 
   *default:* `docker/custom.sh`
 - **`base-image` | `BASE_IMAGE`**  
   Base image `name:tag`  
-  *required*
+  *required (except with `enable-multiarch-merge-only`)*
 - **`before-dependency-identification-script` | `BEFORE_DEPENDENCY_IDENTIFICATION_SCRIPT`**  
   Relative filepath to script containing commands to run before dependency identification  
   *default:* `docker/before_dependency_identification.sh`
@@ -457,7 +481,7 @@ The password of the custom user is set to its username (`dockeruser:dockeruser` 
   *default:* `false`
 - **`command` | `COMMAND`**  
   Launch command of run image  
-  *required if `target=run`*  
+  *required if `target=run` (except with `enable-multiarch-merge-only`)*  
 - **`cmake-args` | `CMAKE_ARGS`**  
   CMake arguments to pass to `colcon build`  
   *default:* `"-DCMAKE_BUILD_TYPE=Release"`  
@@ -488,6 +512,9 @@ The password of the custom user is set to its username (`dockeruser:dockeruser` 
   *default:* `true` 
 - **`enable-industrial-ci` | `ENABLE_INDUSTRIAL_CI`**  
   Enable [*industrial_ci*](https://github.com/ros-industrial/industrial_ci)  
+  *default:* `false` 
+- **`enable-multiarch-merge-only` | `-`**  
+  Only merge single-arch images previously pushed via `enable-singlearch-push` into multi-arch images, without building (requires `platform`), see [*Build multi-arch images on arch-specific self-hosted runners in parallel*](#build-multi-arch-images-on-arch-specific-self-hosted-runners-in-parallel)  
   *default:* `false` 
 - **`enable-push-as-latest` | `ENABLE_PUSH_AS_LATEST`**  
   Push images with tag `latest`/`latest-dev` in addition to the configured image names  
@@ -554,7 +581,7 @@ The password of the custom user is set to its username (`dockeruser:dockeruser` 
   Override `org.opencontainers.image.version` label  
   *default:* tag name in tag pipelines, otherwise the current git commit SHA  
 - **`platform` | `PLATFORM`**  
-  Target platform architecture (comma-separated list)  
+  Target platform architecture (comma-separated list), required with `enable-multiarch-merge-only`  
   *default:* runner architecture | `amd64`
   *supported values:* `amd64`, `arm64`
 - **`recursive-vcs-import-max-depth` | `RECURSIVE_VCS_IMPORT_MAX_DEPTH`**  

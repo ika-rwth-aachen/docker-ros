@@ -9,11 +9,13 @@ source "${ROOT_PATH}/scripts/utils.sh"
 
 # check for required variables and set defaults for optional variables
 TARGET="${TARGET:-run}"
+ENABLE_MULTIARCH_MERGE_ONLY="${ENABLE_MULTIARCH_MERGE_ONLY:-false}"
+[[ "${ENABLE_MULTIARCH_MERGE_ONLY}" == "true" ]] && require_var "PLATFORM"
 PLATFORM="${PLATFORM:-$(dpkg --print-architecture)}"
-require_var "BASE_IMAGE"
+[[ "${ENABLE_MULTIARCH_MERGE_ONLY}" != "true" ]] && require_var "BASE_IMAGE"
 require_var "IMAGE_NAME"
 IMAGE_TAG="${IMAGE_TAG:-latest}"
-[[ "${TARGET}" == *"run"* ]] && require_var "COMMAND"
+[[ "${ENABLE_MULTIARCH_MERGE_ONLY}" != "true" && "${TARGET}" == *"run"* ]] && require_var "COMMAND"
 DEV_IMAGE_NAME="${DEV_IMAGE_NAME:-${IMAGE_NAME}}"
 DEV_IMAGE_TAG="${DEV_IMAGE_TAG:-${IMAGE_TAG}-dev}"
 SLIM_IMAGE_NAME="${SLIM_IMAGE_NAME:-${IMAGE_NAME}}"
@@ -93,6 +95,37 @@ fi
 
 # parse (potentially) comma-separated lists to arrays
 IFS="," read -ra TARGETS <<< "${TARGET}"
+
+# create multi-arch images from previously pushed single-arch images (instead of building)
+if [[ "${ENABLE_MULTIARCH_MERGE_ONLY}" == "true" ]]; then
+    if [[ "${ENABLE_SINGLEARCH_PUSH}" == "true" ]]; then
+        echo "ENABLE_SINGLEARCH_PUSH and ENABLE_MULTIARCH_MERGE_ONLY cannot both be enabled"
+        exit 1
+    fi
+    IFS="," read -ra PLATFORMS <<< "${PLATFORM}"
+    push_multiarch_image() {
+        local image="${1}${_IMAGE_POSTFIX}"
+        local source_image="${2:-${image}}"
+        local source_images=()
+        for platform in "${PLATFORMS[@]}"; do
+            source_images+=( "${source_image}-${platform}" )
+        done
+        open_log_group "Push multi-arch image ${image}"
+        docker buildx imagetools create --tag "${image}" "${source_images[@]}"
+        close_log_group
+    }
+    if [[ " ${TARGETS[*]} " == *" dev "* ]]; then
+        push_multiarch_image "${DEV_IMAGE}" "${_MULTIARCH_SOURCE_DEV_IMAGE:-}"
+    fi
+    if [[ " ${TARGETS[*]} " == *" run "* ]]; then
+        push_multiarch_image "${IMAGE}" "${_MULTIARCH_SOURCE_RUN_IMAGE:-}"
+        if [[ "${ENABLE_SLIM}" == "true" ]]; then
+            push_multiarch_image "${SLIM_IMAGE}" "${_MULTIARCH_SOURCE_SLIM_IMAGE:-}"
+        fi
+    fi
+    exit 0
+fi
+
 if [[ "${_ENABLE_IMAGE_PUSH}" != "true" || "${ENABLE_SINGLEARCH_PUSH}" == "true" ]]; then
     IFS="," read -ra PLATFORMS <<< "${PLATFORM}"
 else
@@ -114,7 +147,7 @@ for PLATFORM in "${PLATFORMS[@]}"; do
     done
 
     # slim image
-    if [[ "${ENABLE_SLIM}" == "true" && "${TARGET}" == "run" && ${_ENABLE_IMAGE_PUSH} == "true" ]]; then
+    if [[ "${ENABLE_SLIM}" == "true" && " ${TARGETS[*]} " == *" run "* && ${_ENABLE_IMAGE_PUSH} == "true" ]]; then
         open_log_group "Slim image (${PLATFORM})"
         image="${IMAGE}"
         slim_image="${SLIM_IMAGE}"
