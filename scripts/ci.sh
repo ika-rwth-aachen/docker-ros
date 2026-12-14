@@ -9,12 +9,13 @@ source "${ROOT_PATH}/scripts/utils.sh"
 
 # check for required variables and set defaults for optional variables
 TARGET="${TARGET:-run}"
+ENABLE_MULTIARCH_MERGE_ONLY="${ENABLE_MULTIARCH_MERGE_ONLY:-false}"
+[[ "${ENABLE_MULTIARCH_MERGE_ONLY}" == "true" ]] && require_var "PLATFORM"
 PLATFORM="${PLATFORM:-$(dpkg --print-architecture)}"
-ENABLE_MULTIARCH_PUSH="${ENABLE_MULTIARCH_PUSH:-false}"
-[[ "${ENABLE_MULTIARCH_PUSH}" != "true" ]] && require_var "BASE_IMAGE"
+[[ "${ENABLE_MULTIARCH_MERGE_ONLY}" != "true" ]] && require_var "BASE_IMAGE"
 require_var "IMAGE_NAME"
 IMAGE_TAG="${IMAGE_TAG:-latest}"
-[[ "${ENABLE_MULTIARCH_PUSH}" != "true" && "${TARGET}" == *"run"* ]] && require_var "COMMAND"
+[[ "${ENABLE_MULTIARCH_MERGE_ONLY}" != "true" && "${TARGET}" == *"run"* ]] && require_var "COMMAND"
 DEV_IMAGE_NAME="${DEV_IMAGE_NAME:-${IMAGE_NAME}}"
 DEV_IMAGE_TAG="${DEV_IMAGE_TAG:-${IMAGE_TAG}-dev}"
 SLIM_IMAGE_NAME="${SLIM_IMAGE_NAME:-${IMAGE_NAME}}"
@@ -95,7 +96,11 @@ fi
 IFS="," read -ra TARGETS <<< "${TARGET}"
 
 # create multi-arch images from previously pushed single-arch images (instead of building)
-if [[ "${ENABLE_MULTIARCH_PUSH}" == "true" ]]; then
+if [[ "${ENABLE_MULTIARCH_MERGE_ONLY}" == "true" ]]; then
+    if [[ "${ENABLE_SINGLEARCH_PUSH}" == "true" ]]; then
+        echo "ENABLE_SINGLEARCH_PUSH and ENABLE_MULTIARCH_MERGE_ONLY cannot both be enabled"
+        exit 1
+    fi
     IFS="," read -ra PLATFORMS <<< "${PLATFORM}"
     push_multiarch_image() {
         local image="${1}${_IMAGE_POSTFIX}"
